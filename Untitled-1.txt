@@ -1,0 +1,112 @@
+const SHEET_NAME = "Receipts";
+
+/**
+ * GET → Generate next receipt number
+ */
+function doGet() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME);
+  const lastRow = sheet.getLastRow();
+
+  let nextId = "A0001";
+
+  if (lastRow > 1) {
+    const lastId = sheet.getRange(lastRow, 1).getValue();
+    nextId = generateNextId(lastId);
+  }
+
+  return json({ result: "success", nextId });
+}
+
+/**
+ * POST → Save data OR save image
+ */
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+
+  try {
+    const data = JSON.parse(e.postData.contents);
+
+    /* ---------- SAVE RECEIPT DATA ---------- */
+    if (data.action === "saveData") {
+      const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME);
+
+      sheet.appendRow([
+        data.receiptNo,
+        data.date,
+        data.name,
+        data.description,
+        data.amount,
+        new Date()
+      ]);
+
+      return json({ result: "success" });
+    }
+
+    /* ---------- SAVE JPEG TO GOOGLE DRIVE ---------- */
+    if (data.action === "saveImage") {
+
+      if (!data.folderLink) {
+        throw new Error("Folder link not provided");
+      }
+
+      // 🔑 Extract folder ID ONLY (no folder name used)
+      const match = data.folderLink.match(/[-\w]{25,}/);
+      if (!match) {
+        throw new Error("Invalid Google Drive folder link");
+      }
+
+      const folderId = match[0];
+      const folder = DriveApp.getFolderById(folderId);
+
+      const blob = Utilities.newBlob(
+        Utilities.base64Decode(data.pdfBase64),
+        "image/jpeg",
+        "Receipt_" + data.receiptNo + ".jpg"
+      );
+
+      folder.createFile(blob);
+
+      return json({ result: "success" });
+    }
+
+    throw new Error("Invalid action");
+
+  } catch (err) {
+    return json({ result: "error", message: err.toString() });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * Generate next receipt ID
+ * A0001 → A0002 → ... → A9999 → B0001
+ */
+function generateNextId(lastId) {
+  let letter = lastId.charCodeAt(0);
+  let number = parseInt(lastId.slice(1), 10) + 1;
+
+  if (number > 9999) {
+    number = 1;
+    letter++;
+  }
+
+  return String.fromCharCode(letter) + number.toString().padStart(4, "0");
+}
+
+/**
+ * JSON helper
+ */
+function json(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+/**
+ * Run ONCE to authorize Drive
+ */
+function forceAuth() {
+  DriveApp.getRootFolder().getName();
+}

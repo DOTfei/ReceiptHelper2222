@@ -1,0 +1,1254 @@
+<!DOCTYPE html>
+<html lang="en" data-jetski-tab-id="1245335289">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Receipt Generator - A+ English</title>
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap"
+        rel="stylesheet">
+    <!-- Scripts (CDNs) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+    <style>
+        :root {
+            --font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            --page-width: 210mm;
+            --page-height: 297mm;
+            --c-grey-bg: #e5e7eb;
+            --c-border: #d1d5db;
+            --c-text: #111827;
+            --c-primary: #2563eb;
+            --c-danger: #ef4444;
+            --c-success: #22c55e;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--c-grey-bg);
+            font-family: var(--font-family);
+            color: var(--c-text);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        /* Tabs */
+        .tabs {
+            display: flex;
+            background: white;
+            width: 100%;
+            justify-content: center;
+            gap: 20px;
+            padding: 10px 0;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+
+        @media print {
+            .tabs {
+                display: none !important;
+            }
+        }
+
+        .tab-btn {
+            padding: 10px 30px;
+            border: none;
+            background: none;
+            font-weight: 700;
+            font-size: 1rem;
+            color: #6b7280;
+            cursor: pointer;
+            border-bottom: 3px solid transparent;
+            transition: all 0.2s;
+        }
+
+        .tab-btn.active {
+            color: var(--c-primary);
+            border-bottom-color: var(--c-primary);
+        }
+
+        .tab-content {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            padding: 40px 0;
+            width: 100%;
+        }
+
+        .tab-content.active {
+            display: flex;
+        }
+
+        /* Control Panel */
+        .control-panel {
+            position: fixed;
+            top: 80px;
+            right: 20px;
+            background: white;
+            padding: 1rem;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 100;
+            width: 220px;
+        }
+
+        .control-panel h3 {
+            margin: 0 0 0.5rem 0;
+            font-size: 0.9rem;
+            color: #4b5563;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0.5rem 1rem;
+            border: none;
+            border-radius: 0.375rem;
+            font-size: 0.875rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: white;
+            gap: 0.5rem;
+        }
+
+        .btn:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+
+        .btn-primary {
+            background-color: var(--c-primary);
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background-color: #1d4ed8;
+        }
+
+        .btn-success {
+            background-color: var(--c-success);
+        }
+
+        .btn-success:hover:not(:disabled) {
+            background-color: #16a34a;
+        }
+
+        .btn-danger {
+            background-color: var(--c-danger);
+        }
+
+        .btn-danger:hover:not(:disabled) {
+            background-color: #dc2626;
+        }
+
+        .btn-outline {
+            background-color: white;
+            border: 1px solid var(--c-border);
+            color: #374151;
+        }
+
+        .btn-outline:hover:not(:disabled) {
+            background-color: #f3f4f6;
+        }
+
+        /* A4 Page */
+        .page {
+            width: var(--page-width);
+            height: var(--page-height);
+            background: white;
+            padding: 20mm;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            margin-bottom: 20px;
+            /* Space between pages in view */
+        }
+
+        /* Header */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 3rem;
+            border-bottom: 2px solid var(--c-primary);
+            padding-bottom: 1rem;
+        }
+
+        .brand-name {
+            font-size: 1.5rem;
+            font-weight: 800;
+            color: var(--c-primary);
+            max-width: 60%;
+            text-transform: uppercase;
+            letter-spacing: -0.02em;
+        }
+
+        .receipt-label-container {
+            text-align: right;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+        }
+
+        .receipt-title {
+            font-size: 2rem;
+            font-weight: 900;
+            color: #e5e7eb;
+            /* Light grey */
+            letter-spacing: 0.1em;
+            line-height: 1;
+            margin-bottom: 0.5rem;
+        }
+
+        .logo-img {
+            max-width: 250px;
+            max-height: 120px;
+            object-fit: contain;
+        }
+
+        /* Info Section */
+        .info-section {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 2rem;
+            gap: 2rem;
+        }
+
+        .info-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+
+        .label {
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: #6b7280;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .input-bare {
+            font-family: inherit;
+            font-size: 1.1rem;
+            font-weight: 600;
+            padding: 0.5rem;
+            border: 1px solid #e5e7eb;
+            border-radius: 4px;
+            background: #f9fafb;
+            min-width: 250px;
+            color: var(--c-text);
+        }
+
+        .input-bare:focus {
+            outline: 2px solid var(--c-primary);
+            background: white;
+            border-color: transparent;
+        }
+
+        .value-display {
+            font-size: 1.1rem;
+            font-weight: 600;
+            padding: 0.5rem 0;
+            min-height: 2rem;
+        }
+
+        /* Table */
+        .items-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 2rem;
+            flex-grow: 1;
+            /* Pushes footer down if there is space */
+        }
+
+        .items-table th {
+            text-align: left;
+            padding: 0.75rem;
+            background-color: #f3f4f6;
+            border-bottom: 2px solid #e5e7eb;
+            font-weight: 600;
+            font-size: 0.8rem;
+            color: #374151;
+            text-transform: uppercase;
+        }
+
+        .items-table td {
+            padding: 0.75rem;
+            border-bottom: 1px solid #f3f4f6;
+            vertical-align: top;
+        }
+
+        .col-desc {
+            width: 65%;
+        }
+
+        .col-amount {
+            width: 25%;
+            text-align: right;
+        }
+
+        .col-action {
+            width: 10%;
+            text-align: center;
+        }
+
+        .desc-input {
+            width: 100%;
+            font-family: inherit;
+            border: 1px solid transparent;
+            resize: none;
+            background: transparent;
+            padding: 0.25rem;
+            font-size: 0.95rem;
+            min-height: 1.5rem;
+            overflow: hidden;
+        }
+
+        .desc-input:hover,
+        .desc-input:focus {
+            border-color: #e5e7eb;
+            background: white;
+        }
+
+        .amount-input {
+            width: 100%;
+            text-align: right;
+            border: 1px solid transparent;
+            background: transparent;
+            font-family: inherit;
+            padding: 0.25rem;
+            font-size: 0.95rem;
+            font-weight: 500;
+        }
+
+        .amount-input:hover,
+        .amount-input:focus {
+            border-color: #e5e7eb;
+            background: white;
+        }
+
+        .btn-delete {
+            background: none;
+            border: none;
+            color: #9ca3af;
+            cursor: pointer;
+            font-size: 1.25rem;
+            line-height: 1;
+            padding: 0 0.5rem;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .items-table tr:hover .btn-delete {
+            opacity: 1;
+        }
+
+        .btn-delete:hover {
+            color: var(--c-danger);
+        }
+
+        /* Footer totals */
+        .totals-section {
+            margin-left: auto;
+            width: 300px;
+            margin-bottom: 3rem;
+        }
+
+        .total-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.5rem 0;
+            border-bottom: 1px solid #f3f4f6;
+        }
+
+        .total-row.grand-total {
+            border-top: 2px solid var(--c-text);
+            border-bottom: none;
+            margin-top: 0.5rem;
+            padding-top: 1rem;
+        }
+
+        .total-label {
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: #4b5563;
+        }
+
+        .grand-total .total-label {
+            font-size: 1.1rem;
+            color: var(--c-text);
+            font-weight: 800;
+        }
+
+        .grand-total .total-amount {
+            font-size: 1.25rem;
+            font-weight: 800;
+            color: var(--c-primary);
+        }
+
+        .discount-input {
+            width: 100px;
+            text-align: right;
+            border: 1px solid #e5e7eb;
+            border-radius: 4px;
+            padding: 6px 8px;
+            font-weight: 500;
+            font-size: 1rem;
+        }
+
+        /* Page Footer */
+        .page-footer {
+            margin-top: auto;
+            text-align: center;
+            font-size: 0.75rem;
+            color: #9ca3af;
+            border-top: 1px solid #e5e7eb;
+            padding-top: 1rem;
+        }
+
+        /* Print Logic */
+        @media print {
+            body {
+                background: none;
+                padding: 0;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+
+            .control-panel {
+                display: none !important;
+            }
+
+            .pages-container {
+                /* Container handles printing flow */
+            }
+
+            .page {
+                box-shadow: none;
+                margin: 0;
+                width: 100%;
+                height: 297mm;
+                /* Force fixed height for print logic */
+                page-break-after: always;
+                break-after: page;
+            }
+
+            .page:last-child {
+                page-break-after: auto;
+            }
+
+            .btn-delete,
+            .col-action {
+                display: none !important;
+            }
+
+            input,
+            textarea,
+            .input-bare,
+            .amount-input,
+            .desc-input,
+            .discount-input {
+                border: none !important;
+                background: transport !important;
+                padding: 0 !important;
+                resize: none !important;
+            }
+
+            ::placeholder {
+                color: transparent;
+            }
+
+            .btn-icon {
+                display: none !important;
+            }
+
+            .input-receipt {
+                border: none !important;
+                background: transparent !important;
+                padding: 0 !important;
+            }
+        }
+
+        .receipt-no-container {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .input-receipt {
+            font-family: inherit;
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--c-primary);
+            border: 1px solid transparent;
+            background: transparent;
+            width: 150px;
+            padding: 0;
+            text-align: right;
+        }
+
+        .input-receipt:not([readonly]) {
+            border: 1px solid var(--c-primary);
+            background: white;
+            padding: 0.25rem;
+            border-radius: 4px;
+        }
+
+        .input-receipt[readonly] {
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- Tabs -->
+    <div class="tabs" data-html2canvas-ignore="true">
+        <button id="btn-receipt-tab" class="tab-btn active" onclick="switchTab('receipt')">Receipt Generator</button>
+        <button id="btn-invoice-tab" class="tab-btn" onclick="switchTab('invoice')">Invoice Generator</button>
+    </div>
+
+    <!-- Receipt Section -->
+    <div id="receipt-section" class="tab-content active">
+        <!-- Control Panel -->
+        <div class="control-panel" data-html2canvas-ignore="true">
+            <h3>Actions</h3>
+            <button class="btn btn-outline" onclick="addItem('receipt')">+ Add Row</button>
+
+            <!-- Button 1: Save Data -->
+            <button class="btn btn-primary" id="btnSaveData-receipt" onclick="saveDataOnly('receipt')">Save Data to
+                Sheet</button>
+
+            <!-- Button 2: Upload PDF + Settings -->
+            <div style="display: flex; gap: 5px; align-items: center; width: 100%;">
+                <button class="btn btn-success" id="btnSavePdf-receipt" onclick="savePdfOnly('receipt')"
+                    style="flex-grow: 1;">Upload JPEG to
+                    Drive</button>
+                <button class="btn btn-outline" onclick="editFolderLink()" title="Set Drive Folder Link"
+                    style="padding: 0.5rem;">
+                    <!-- Simple Pencil Icon (SVG) -->
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 20h9"></path>
+                        <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <div style="height: 10px;"></div>
+
+            <h3>Export</h3>
+            <button class="btn btn-primary" onclick="generatePDF('receipt')">Download PDF</button>
+            <button class="btn btn-primary" onclick="exportPNG('receipt')">Save as PNG</button>
+            <button class="btn btn-primary" onclick="exportExcel('receipt')">Export Excel</button>
+
+            <div style="margin-top: 1rem; font-size: 0.75rem; color: #6b7280; text-align: center;">
+                <span id="statusMessage-receipt">Ready</span>
+            </div>
+        </div>
+
+        <!-- Pages Container -->
+        <div id="pages-container-receipt" class="pages-container">
+            <!-- Page 1 (Initial) -->
+            <div class="page" id="receipt-page-1">
+
+                <!-- Header -->
+                <header class="header">
+                    <div class="brand-name">
+                        A+ English<br>
+                        <span style="font-size: 1rem; font-weight: 600;">(YHH Training Hub)</span>
+                    </div>
+                    <div class="receipt-label-container">
+                        <div class="receipt-title">RECEIPT</div>
+                        <!-- LOGO: Uses 'logo.png' in the same directory -->
+                        <img src="logo.png" alt="Logo" style="max-height: 120px;" class="logo-img">
+                    </div>
+                </header>
+
+                <!-- Bill To / Info -->
+                <div class="info-section">
+                    <div class="info-group" style="flex-grow: 1;">
+                        <label class="label">Bill To</label>
+                        <input type="text" id="billTo-receipt" class="input-bare" placeholder="Enter Client Name">
+                    </div>
+
+                    <div class="info-group" style="align-items: flex-end;">
+                        <label class="label">Receipt No.</label>
+                        <div class="receipt-no-container">
+                            <input type="text" id="receiptNo-receipt" class="input-receipt" value="Loading..."
+                                readonly="" title="Click to Edit">
+                        </div>
+                    </div>
+
+                    <div class="info-group" style="align-items: flex-end;">
+                        <label class="label">Date</label>
+                        <div id="receiptDate-receipt" class="value-display"></div>
+                    </div>
+                </div>
+
+                <!-- Items Table -->
+                <table class="items-table">
+                    <thead>
+                        <tr>
+                            <th class="col-desc">Description</th>
+                            <th class="col-amount">Amount (RM)</th>
+                            <th class="col-action"></th>
+                        </tr>
+                    </thead>
+                    <tbody class="items-body">
+                        <!-- Rows will be added here -->
+                    </tbody>
+                </table>
+
+                <!-- Bottom Section (Totals & Footer) -->
+                <div class="bottom-section">
+                    <div class="totals-section">
+                        <div class="total-row">
+                            <span class="total-label">Subtotal</span>
+                            <span id="subTotal-receipt">0.00</span>
+                        </div>
+                        <div class="total-row">
+                            <span class="total-label">Discount</span>
+                            <input type="number" id="discountInput-receipt" class="discount-input" value="0"
+                                oninput="calculateTotals('receipt')">
+                        </div>
+                        <div class="total-row grand-total">
+                            <span class="total-label">Grand Total</span>
+                            <span class="total-amount" id="grandTotal-receipt">0.00</span>
+                        </div>
+                    </div>
+
+                    <footer class="page-footer">
+                        <p>Thank you for your business!</p>
+                        <p style="margin-top: 0.25rem;">This is a computer-generated receipt. No signature required.</p>
+                    </footer>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Invoice Section -->
+    <div id="invoice-section" class="tab-content">
+        <!-- Control Panel -->
+        <div class="control-panel" data-html2canvas-ignore="true">
+            <h3>Actions</h3>
+            <button class="btn btn-outline" onclick="addItem('invoice')">+ Add Row</button>
+
+            <div style="height: 10px;"></div>
+
+            <h3>Export</h3>
+            <button class="btn btn-primary" onclick="generatePDF('invoice')">Download PDF</button>
+            <button class="btn btn-primary" onclick="exportPNG('invoice')">Save as PNG</button>
+            <button class="btn btn-primary" onclick="exportExcel('invoice')">Export Excel</button>
+
+            <div style="margin-top: 1rem; font-size: 0.75rem; color: #6b7280; text-align: center;">
+                <span id="statusMessage-invoice">Ready</span>
+            </div>
+        </div>
+
+        <!-- Pages Container -->
+        <div id="pages-container-invoice" class="pages-container">
+            <!-- Page 1 (Initial) -->
+            <div class="page" id="invoice-page-1">
+
+                <!-- Header -->
+                <header class="header">
+                    <div class="brand-name">
+                        A+ English<br>
+                        <span style="font-size: 1rem; font-weight: 600;">(YHH Training Hub)</span>
+                    </div>
+                    <div class="receipt-label-container">
+                        <div class="receipt-title" style="color: #6b7280;">INVOICE</div>
+                        <!-- LOGO: Uses 'logo.png' in the same directory -->
+                        <img src="logo.png" alt="Logo" style="max-height: 120px;" class="logo-img">
+                    </div>
+                </header>
+
+                <!-- Bill To / Info -->
+                <div class="info-section">
+                    <div class="info-group" style="flex-grow: 1;">
+                        <label class="label">Bill To</label>
+                        <input type="text" id="billTo-invoice" class="input-bare" placeholder="Enter Client Name">
+                    </div>
+
+                    <div class="info-group" style="align-items: flex-end;">
+                        <label class="label">Invoice No.</label>
+                        <div class="receipt-no-container">
+                            <input type="text" id="receiptNo-invoice" class="input-receipt" value="INV-001"
+                                placeholder="Enter Invoice No">
+                        </div>
+                    </div>
+
+                    <div class="info-group" style="align-items: flex-end;">
+                        <label class="label">Date</label>
+                        <div id="receiptDate-invoice" class="value-display"></div>
+                    </div>
+                </div>
+
+                <!-- Items Table -->
+                <table class="items-table">
+                    <thead>
+                        <tr>
+                            <th class="col-desc">Description</th>
+                            <th class="col-amount">Amount (RM)</th>
+                            <th class="col-action"></th>
+                        </tr>
+                    </thead>
+                    <tbody class="items-body">
+                        <!-- Rows will be added here -->
+                    </tbody>
+                </table>
+
+                <!-- Bottom Section (Totals & Footer) -->
+                <div class="bottom-section">
+                    <div class="totals-section">
+                        <div class="total-row">
+                            <span class="total-label">Subtotal</span>
+                            <span id="subTotal-invoice">0.00</span>
+                        </div>
+                        <div class="total-row">
+                            <span class="total-label">Discount</span>
+                            <input type="number" id="discountInput-invoice" class="discount-input" value="0"
+                                oninput="calculateTotals('invoice')">
+                        </div>
+                        <div class="total-row grand-total">
+                            <span class="total-label">Grand Total</span>
+                            <span class="total-amount" id="grandTotal-invoice">0.00</span>
+                        </div>
+                    </div>
+
+                    <footer class="page-footer">
+                        <p>Thank you for your business!</p>
+                        <p style="margin-top: 0.25rem;">This is a computer-generated invoice. No signature required.</p>
+                    </footer>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxKL3QO27EtQB-SyMAd2MJwM6iHFldl_nFevgIjmaP9dKNlwgcioi3pc7hFRgSKW5ts/exec";
+
+        // Configuration
+        const PAGE_MAX_HEIGHT = 1050; // A4 Safe Height
+
+        // Initialization
+        document.addEventListener('DOMContentLoaded', () => {
+            setCurrentDate('receipt');
+            setCurrentDate('invoice');
+            fetchNextId();
+            addItem('receipt'); // Add one empty row for receipt
+            addItem('invoice'); // Add one empty row for invoice
+            setupReceiptNoEdit('receipt');
+        });
+
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+
+            document.getElementById(tab + '-section').classList.add('active');
+            document.getElementById('btn-' + tab + '-tab').classList.add('active');
+        }
+
+        function setupReceiptNoEdit(type) {
+            const input = document.getElementById('receiptNo-' + type);
+            if (!input) return;
+
+            input.addEventListener('click', () => {
+                input.removeAttribute('readonly');
+                input.focus();
+            });
+
+            input.addEventListener('blur', () => {
+                if (type === 'receipt') {
+                    input.setAttribute('readonly', 'true');
+                }
+            });
+        }
+
+        function setCurrentDate(type) {
+            const now = new Date();
+            const dateStr = now.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
+            document.getElementById('receiptDate-' + type).textContent = `${dateStr}`;
+        }
+
+
+        // --- Data Operations ---
+
+        function fetchNextId() {
+            const display = document.getElementById('receiptNo-receipt');
+            display.value = "Loading ID...";
+
+            fetch(SCRIPT_URL)
+                .then(response => response.json())
+                .then(data => {
+                    display.value = data.nextId ? data.nextId : "Error";
+                })
+                .catch(err => {
+                    console.error('Fetch error:', err);
+                    display.value = "Offline";
+                });
+        }
+
+        /**
+         * Helper to generate JPEG Blob Base64 (Single Vertical Image)
+         */
+        async function getReceiptImageBase64(type) {
+            const restoreDiscount = hideDiscountIfZero(type);
+            try {
+                const container = document.getElementById('pages-container-' + type);
+                const pages = container.querySelectorAll('.page');
+                const scale = 1.5; // Optimization: Scale 1.5
+                const quality = 0.6; // Optimization: JPEG Quality 0.6 (Strictly <10MB)
+
+                // 1. Capture all pages
+                const canvasPromises = Array.from(pages).map(page =>
+                    html2canvas(page, { scale: scale, useCORS: true, logging: false })
+                );
+                const canvases = await Promise.all(canvasPromises);
+
+                // 2. Calculate total dimensions
+                let totalHeight = 0;
+                let maxWidth = 0;
+                canvases.forEach(c => {
+                    totalHeight += c.height;
+                    maxWidth = Math.max(maxWidth, c.width);
+                });
+
+                // 3. Create master canvas
+                const masterCanvas = document.createElement('canvas');
+                masterCanvas.width = maxWidth;
+                masterCanvas.height = totalHeight;
+                const ctx = masterCanvas.getContext('2d');
+
+                // 4. Draw images vertically
+                let currentY = 0;
+                canvases.forEach(c => {
+                    ctx.drawImage(c, 0, currentY);
+                    currentY += c.height;
+                });
+
+                // 5. Export as JPEG
+                const dataUri = masterCanvas.toDataURL('image/jpeg', quality);
+                return dataUri.replace('data:image/jpeg;base64,', '');
+            } finally {
+                restoreDiscount();
+            }
+        }
+
+        async function saveDataOnly(type) {
+            const btn = document.getElementById('btnSaveData-' + type);
+            const status = document.getElementById('statusMessage-' + type);
+
+            // 1. Validation
+            const clientName = document.getElementById('billTo-' + type).value.trim();
+            if (!clientName) {
+                alert("Please enter a Client Name.");
+                return;
+            }
+
+            // 2. Gather Data
+            const receiptNo = document.getElementById('receiptNo-' + type).value;
+            const dateStr = document.getElementById('receiptDate-' + type).textContent;
+            const total = document.getElementById('grandTotal-' + type).textContent;
+
+            // Date Parsing
+            let year = "";
+            let monthName = "";
+            try {
+                const [d, m, y] = dateStr.split('/');
+                year = y;
+                monthName = new Date(parseInt(y), parseInt(m) - 1, parseInt(d)).toLocaleString('default', { month: 'long' });
+            } catch (e) {
+                console.error("Date parse error", e);
+            }
+
+            // Items Parsing
+            const items = [];
+            document.querySelectorAll(`#${type}-section .items-body tr`).forEach(tr => {
+                const descVal = tr.querySelector('.desc-input').value.trim();
+                const amtVal = tr.querySelector('.amount-input').value;
+                if (descVal || amtVal) {
+                    items.push(`${descVal} (${amtVal})`);
+                }
+            });
+            const descriptionStr = items.join(', ');
+
+            // 3. UI Update
+            btn.disabled = true;
+            btn.textContent = "Saving...";
+            status.textContent = "Sending text data...";
+
+            // 4. Send Request
+            const payload = {
+                action: 'saveData',
+                receiptNo: receiptNo,
+                date: dateStr,
+                name: clientName,
+                description: descriptionStr,
+                total: total,
+                amount: total,
+                year: year,
+                month: monthName
+            };
+
+            try {
+                await fetch(SCRIPT_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                // Success
+                status.textContent = "Data Saved!";
+                btn.textContent = "Saved";
+
+                // Refresh ID after data save
+                if (type === 'receipt') fetchNextId();
+
+                setTimeout(() => {
+                    btn.disabled = false;
+                    btn.textContent = "Save Data to Sheet";
+                }, 2000);
+
+            } catch (err) {
+                console.error('Save Data Error:', err);
+                status.textContent = "Error Saving Data";
+                btn.disabled = false;
+                btn.textContent = "Save Data to Sheet";
+                alert("Failed to save data.");
+            }
+        }
+
+        async function savePdfOnly(type) {
+            const btn = document.getElementById('btnSavePdf-' + type);
+            const status = document.getElementById('statusMessage-' + type);
+
+            // 1. Check Folder Link
+            const folderLink = localStorage.getItem('googleDriveFolderLink');
+            if (!folderLink) {
+                alert('Please set folder link first (Click the pencil icon)');
+                return;
+            }
+
+            const clientName = document.getElementById('billTo-' + type).value.trim();
+            const receiptNo = document.getElementById('receiptNo-' + type).value;
+
+            // 2. UI Update
+            btn.disabled = true;
+            btn.textContent = "Processing...";
+            status.textContent = "Capturing Image...";
+
+            try {
+                // 3. Generate Image (JPEG)
+                const imageBase64 = await getReceiptImageBase64(type);
+
+                status.textContent = "Uploading Image...";
+                btn.textContent = "Uploading...";
+
+                // 4. Send Request
+                const payload = {
+                    action: 'saveImage',
+                    pdfBase64: imageBase64,
+                    folderLink: folderLink,
+                    receiptNo: receiptNo,
+                    name: clientName
+                };
+
+                await fetch(SCRIPT_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                // Success
+                status.textContent = "Image Uploaded!";
+                btn.textContent = "Uploaded";
+
+                setTimeout(() => {
+                    btn.disabled = false;
+                    btn.textContent = "Upload JPEG to Drive";
+                }, 2000);
+
+            } catch (err) {
+                console.error('Save Image Error:', err);
+                status.textContent = "Error Uploading";
+                btn.disabled = false;
+                btn.textContent = "Upload JPEG to Drive";
+                alert("Failed to upload image.");
+            }
+        }
+
+        function editFolderLink() {
+            const currentLink = localStorage.getItem('googleDriveFolderLink') || '';
+            const newLink = prompt("Paste your Google Drive Folder Link here:", currentLink);
+
+            if (newLink !== null) {
+                const trimmed = newLink.trim();
+                if (trimmed) {
+                    localStorage.setItem('googleDriveFolderLink', trimmed);
+                } else {
+                    localStorage.removeItem('googleDriveFolderLink');
+                }
+            }
+        }
+
+        // --- Multi-Page Logic ---
+
+        function addItem(type) {
+            // Find the last page of the correct section
+            const container = document.getElementById('pages-container-' + type);
+            const pages = container.querySelectorAll('.page');
+            const lastPage = pages[pages.length - 1];
+            const tbody = lastPage.querySelector('.items-body');
+
+            // Create Row
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><textarea class="desc-input" rows="1" placeholder="Item description" oninput="autoResize(this, '${type}')"></textarea></td>
+                <td><input type="number" class="amount-input" placeholder="0.00" oninput="calculateTotals('${type}')" step="0.01"></td>
+                <td class="col-action"><button class="btn-delete" onclick="removeItem(this, '${type}')" title="Remove Row">&times;</button></td>
+            `;
+            tbody.appendChild(tr);
+
+            // Check content overflow
+            checkPagination(lastPage, type);
+        }
+
+        function checkPagination(page, type) {
+            // Robust Height Check
+            if (page.scrollHeight > page.clientHeight + 1) {
+                createNewPage(page, type);
+            }
+        }
+
+        function createNewPage(previousPage, type) {
+            const container = document.getElementById('pages-container-' + type);
+            const newPageNum = container.querySelectorAll('.page').length + 1;
+
+            const newPage = document.createElement('div');
+            newPage.className = 'page';
+            newPage.id = `${type}-page-${newPageNum}`;
+
+            // 1. Clone Header (Logo etc)
+            const headerContent = previousPage.querySelector('.header').cloneNode(true);
+
+            // Update Header Title for Pagination
+            const title = headerContent.querySelector('.receipt-title');
+            if (title) {
+                title.textContent = (type === 'receipt' ? "RECEIPT" : "INVOICE") + " (Pg " + newPageNum + ")";
+                title.style.fontSize = "1.5rem";
+            }
+
+            // 2. New Items Table
+            const startNewTable = document.createElement('table');
+            startNewTable.className = 'items-table';
+            startNewTable.innerHTML = `
+                <thead>
+                    <tr>
+                        <th class="col-desc">Description (Cont.)</th>
+                        <th class="col-amount">Amount (RM)</th>
+                        <th class="col-action"></th>
+                    </tr>
+                </thead>
+                <tbody class="items-body"></tbody>
+            `;
+
+            // 3. Move "Bottom Section" (Totals + Footer) to NEW Page
+            const bottomSection = previousPage.querySelector('.bottom-section');
+            const itemsBody = previousPage.querySelector('.items-body');
+            const lastRow = itemsBody.lastElementChild;
+
+            // Assemble Page
+            newPage.appendChild(headerContent);
+            newPage.appendChild(startNewTable);
+
+            if (bottomSection) {
+                newPage.appendChild(bottomSection);
+            }
+
+            container.appendChild(newPage);
+
+            // Move the row that caused overflow
+            if (lastRow) {
+                startNewTable.querySelector('.items-body').appendChild(lastRow);
+            }
+
+            // Re-check just in case
+            checkPagination(newPage, type);
+        }
+
+        // --- Table Actions ---
+
+        function removeItem(btn, type) {
+            const tr = btn.closest('tr');
+            const page = tr.closest('.page');
+            const tbody = tr.closest('tbody');
+
+            tr.remove();
+            calculateTotals(type);
+
+            // Pagination Cleanup
+            if (tbody.children.length === 0 && !page.id.endsWith('page-1')) {
+                const prevPage = page.previousElementSibling;
+                const bottomSection = page.querySelector('.bottom-section');
+
+                if (bottomSection && prevPage) {
+                    prevPage.appendChild(bottomSection);
+                }
+
+                page.remove();
+            }
+        }
+
+        function calculateTotals(type) {
+            let subtotal = 0;
+            // Scan ALL inputs across ANY pages in the correct section
+            const container = document.getElementById('pages-container-' + type);
+            container.querySelectorAll('.amount-input').forEach(input => {
+                const val = parseFloat(input.value) || 0;
+                subtotal += val;
+            });
+
+            const discountInput = document.getElementById('discountInput-' + type);
+            const discount = parseFloat(discountInput.value) || 0;
+            const grandTotal = Math.max(0, subtotal - discount);
+
+            document.getElementById('subTotal-' + type).textContent = subtotal.toFixed(2);
+            document.getElementById('grandTotal-' + type).textContent = grandTotal.toFixed(2);
+        }
+
+        function autoResize(textarea, type) {
+            textarea.style.height = 'auto';
+            textarea.style.height = textarea.scrollHeight + 'px';
+
+            const page = textarea.closest('.page');
+            checkPagination(page, type);
+        }
+
+        // --- Exports ---
+
+        // Re-use logic for manual download
+        function hideDiscountIfZero(type) {
+            const discountInput = document.getElementById('discountInput-' + type);
+            const discountRow = discountInput ? discountInput.closest('.total-row') : null;
+            const shouldHide = discountInput && (parseFloat(discountInput.value) || 0) === 0;
+            let originalDisplay = '';
+
+            if (shouldHide && discountRow) {
+                originalDisplay = discountRow.style.display;
+                discountRow.style.display = 'none';
+            }
+
+            return function restore() {
+                if (shouldHide && discountRow) {
+                    discountRow.style.display = originalDisplay;
+                }
+            };
+        }
+
+        async function generatePDF(type) {
+            const restoreDiscount = hideDiscountIfZero(type);
+            try {
+                const { jsPDF } = window.jspdf;
+                const pdf = new jsPDF('p', 'mm', 'a4');
+                const container = document.getElementById('pages-container-' + type);
+                const pages = container.querySelectorAll('.page');
+
+                for (let i = 0; i < pages.length; i++) {
+                    if (i > 0) pdf.addPage();
+                    const canvas = await html2canvas(pages[i], { scale: 2, useCORS: true });
+                    const imgData = canvas.toDataURL('image/png');
+                    const pdfWidth = pdf.internal.pageSize.getWidth();
+                    const imgProps = pdf.getImageProperties(imgData);
+                    const imgHeight = (imgProps.height * pdfWidth) / imgProps.width;
+                    pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, imgHeight);
+                }
+                const filename = (type === 'receipt' ? 'Receipt_' : 'Invoice_') + document.getElementById('receiptNo-' + type).value;
+                pdf.save(`${filename}.pdf`);
+            } catch (error) {
+                console.error("PDF Generation Error:", error);
+                alert("Failed to generate PDF");
+            } finally {
+                restoreDiscount();
+            }
+        }
+
+        function exportPNG(type) {
+            const restoreDiscount = hideDiscountIfZero(type);
+            const element = document.getElementById('pages-container-' + type);
+
+            html2canvas(element, { scale: 2 }).then(canvas => {
+                const link = document.createElement('a');
+                const filename = (type === 'receipt' ? 'Receipt_' : 'Invoice_') + document.getElementById('receiptNo-' + type).value;
+                link.download = `${filename}.png`;
+                link.href = canvas.toDataURL();
+                link.click();
+                restoreDiscount();
+            }).catch(err => {
+                console.error("PNG Export Error:", err);
+                restoreDiscount();
+            });
+        }
+
+        function exportExcel(type) {
+            const rows = [];
+            const noLabel = type === 'receipt' ? "Receipt No" : "Invoice No";
+            // Header
+            rows.push([noLabel, "Date", "Bill To"]);
+            rows.push([
+                document.getElementById('receiptNo-' + type).value,
+                document.getElementById('receiptDate-' + type).textContent,
+                document.getElementById('billTo-' + type).value
+            ]);
+            rows.push([]);
+
+            // Items
+            rows.push(["Description", "Amount"]);
+            const container = document.getElementById('pages-container-' + type);
+            container.querySelectorAll('.items-body tr').forEach(tr => {
+                const desc = tr.querySelector('.desc-input').value;
+                const amt = tr.querySelector('.amount-input').value;
+                rows.push([desc, amt]);
+            });
+            rows.push([]);
+
+            // Totals
+            rows.push(["", "Subtotal", document.getElementById('subTotal-' + type).textContent]);
+            rows.push(["", "Discount", document.getElementById('discountInput-' + type).value]);
+            rows.push(["", "Grand Total", document.getElementById('grandTotal-' + type).textContent]);
+
+            const wb = XLSX.utils.book_new();
+            const ws = XLSX.utils.aoa_to_sheet(rows);
+            XLSX.utils.book_append_sheet(wb, ws, type === 'receipt' ? "Receipt" : "Invoice");
+            const filename = (type === 'receipt' ? 'Receipt_' : 'Invoice_') + document.getElementById('receiptNo-' + type).value;
+            XLSX.writeFile(wb, `${filename}.xlsx`);
+        }
+    </script>
+
+</body>
+
+</html>
