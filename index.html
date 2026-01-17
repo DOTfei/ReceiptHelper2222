@@ -322,6 +322,12 @@
             font-size: 0.95rem;
             min-height: 1.5rem;
             overflow: hidden;
+
+            /* FIXED: Text Cutting Off & Spacing */
+            line-height: 1.5;
+            padding-bottom: 5px;
+            display: block;
+            /* Ensure no inline-block gaps */
         }
 
         .desc-input:hover,
@@ -824,7 +830,14 @@
 
                 // 1. Capture all pages
                 const canvasPromises = Array.from(pages).map(page =>
-                    html2canvas(page, { scale: scale, useCORS: true, logging: false })
+                    html2canvas(page, {
+                        scale: scale,
+                        useCORS: true,
+                        logging: false,
+                        onclone: (clonedDoc) => {
+                            fixInputsForExport(clonedDoc);
+                        }
+                    })
                 );
                 const canvases = await Promise.all(canvasPromises);
 
@@ -1142,6 +1155,7 @@
         }
 
         function autoResize(textarea, type) {
+            // FIXED: Reset height to auto first to correctly calculate scrollHeight (shring before growing)
             textarea.style.height = 'auto';
             textarea.style.height = textarea.scrollHeight + 'px';
 
@@ -1180,7 +1194,14 @@
 
                 for (let i = 0; i < pages.length; i++) {
                     if (i > 0) pdf.addPage();
-                    const canvas = await html2canvas(pages[i], { scale: 2, useCORS: true });
+                    if (i > 0) pdf.addPage();
+                    const canvas = await html2canvas(pages[i], {
+                        scale: 2,
+                        useCORS: true,
+                        onclone: (clonedDoc) => {
+                            fixInputsForExport(clonedDoc);
+                        }
+                    });
                     const imgData = canvas.toDataURL('image/png');
                     const pdfWidth = pdf.internal.pageSize.getWidth();
                     const imgProps = pdf.getImageProperties(imgData);
@@ -1201,7 +1222,12 @@
             const restoreDiscount = hideDiscountIfZero(type);
             const element = document.getElementById('pages-container-' + type);
 
-            html2canvas(element, { scale: 2 }).then(canvas => {
+            html2canvas(element, {
+                scale: 2,
+                onclone: (clonedDoc) => {
+                    fixInputsForExport(clonedDoc);
+                }
+            }).then(canvas => {
                 const link = document.createElement('a');
                 const filename = (type === 'receipt' ? 'Receipt_' : 'Invoice_') + document.getElementById('receiptNo-' + type).value;
                 link.download = `${filename}.png`;
@@ -1246,6 +1272,64 @@
             XLSX.utils.book_append_sheet(wb, ws, type === 'receipt' ? "Receipt" : "Invoice");
             const filename = (type === 'receipt' ? 'Receipt_' : 'Invoice_') + document.getElementById('receiptNo-' + type).value;
             XLSX.writeFile(wb, `${filename}.xlsx`);
+        }
+
+        // --- EXPORT HELPER: Fix Text Visibility & Cutoff --
+        function fixInputsForExport(clonedDoc) {
+            const textareas = clonedDoc.querySelectorAll('textarea');
+            const inputs = clonedDoc.querySelectorAll('input[type="text"], input[type="number"]');
+
+            // 1. Convert Textareas to Divs
+            textareas.forEach(textarea => {
+                const div = document.createElement('div');
+                div.textContent = textarea.value;
+
+                // Copy computed styles
+                const style = window.getComputedStyle(textarea);
+                div.style.fontFamily = style.fontFamily;
+                div.style.fontSize = style.fontSize;
+                div.style.fontWeight = style.fontWeight;
+                div.style.color = style.color;
+                div.style.textAlign = style.textAlign;
+                div.style.width = style.width;
+                div.style.minHeight = style.height; // Use current height
+                div.style.whiteSpace = 'pre-wrap';
+                div.style.overflow = 'hidden';
+
+                // FIXED: Text Cutoff & Spacing
+                div.style.lineHeight = '1.5';
+                div.style.padding = style.padding;
+                div.style.paddingBottom = '5px'; // Extra padding for descenders
+
+                textarea.parentNode.replaceChild(div, textarea);
+            });
+
+            // 2. Convert Inputs to Spans/Divs
+            inputs.forEach(input => {
+                // Skip hidden inputs or buttons
+                if (input.type === 'hidden' || input.style.display === 'none') return;
+
+                const span = document.createElement('div'); // Using div for block/flex behavior
+                span.textContent = input.value;
+
+                const style = window.getComputedStyle(input);
+                span.style.fontFamily = style.fontFamily;
+                span.style.fontSize = style.fontSize;
+                span.style.fontWeight = style.fontWeight;
+                span.style.color = style.color;
+                span.style.textAlign = style.textAlign;
+                span.style.width = input.clientWidth + "px"; // Preserve width
+                span.style.padding = style.padding;
+                span.style.border = "none";
+                span.style.background = "transparent";
+
+                // Special handling for Grand Total or specific bold inputs
+                if (input.classList.contains('total-amount')) {
+                    span.style.color = 'var(--c-primary)';
+                }
+
+                input.parentNode.replaceChild(span, input);
+            });
         }
     </script>
 
